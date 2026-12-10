@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.0.2](https://github.com/roadrunner-server/boltdb/compare/v6.0.1...v6.0.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **otel:** propagate trace headers case-insensitively and use noop fallback ([#263](https://github.com/roadrunner-server/boltdb/issues/263)) ([0c0f14f](https://github.com/roadrunner-server/boltdb/commit/0c0f14ff6f399ffdc2b15776e256414355f8ac06))
+
 ## 6.0.1 (2026-12-01)
 
 ### 🎯 Core
