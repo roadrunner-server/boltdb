@@ -19,6 +19,7 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
+	"go.opentelemetry.io/otel/trace/noop"
 )
 
 var _ jobs.Driver = (*Driver)(nil)
@@ -46,7 +47,7 @@ type Driver struct {
 	permissions int64
 	priority    int64
 	prefetch    int
-	tracer      *sdktrace.TracerProvider
+	tracer      trace.TracerProvider
 	prop        propagation.TextMapPropagator
 
 	db *bolt.DB
@@ -72,8 +73,9 @@ func FromConfig(_ context.Context, tracer *sdktrace.TracerProvider, configKey st
 		return nil, errors.E(op, err)
 	}
 
-	if tracer == nil {
-		tracer = sdktrace.NewTracerProvider()
+	var tp trace.TracerProvider = noop.NewTracerProvider()
+	if tracer != nil {
+		tp = tracer
 	}
 
 	prop := propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{}, jprop.Jaeger{})
@@ -93,7 +95,7 @@ func FromConfig(_ context.Context, tracer *sdktrace.TracerProvider, configKey st
 	}
 
 	dr := &Driver{
-		tracer:      tracer,
+		tracer:      tp,
 		prop:        prop,
 		permissions: int64(localCfg.Permissions),
 		file:        localCfg.File,
@@ -126,8 +128,9 @@ func FromPipeline(_ context.Context, tracer *sdktrace.TracerProvider, pipeline j
 		return nil, errors.E(op, err)
 	}
 
-	if tracer == nil {
-		tracer = sdktrace.NewTracerProvider()
+	var tp trace.TracerProvider = noop.NewTracerProvider()
+	if tracer != nil {
+		tp = tracer
 	}
 
 	prop := propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{}, jprop.Jaeger{})
@@ -155,7 +158,7 @@ func FromPipeline(_ context.Context, tracer *sdktrace.TracerProvider, pipeline j
 	}
 
 	dr := &Driver{
-		tracer:      tracer,
+		tracer:      tp,
 		prop:        prop,
 		file:        pipeline.String(file, rrDB),
 		priority:    pipeline.Priority(),
@@ -180,12 +183,17 @@ func FromPipeline(_ context.Context, tracer *sdktrace.TracerProvider, pipeline j
 func (d *Driver) Push(ctx context.Context, job jobs.Message) error {
 	const op = errors.Op("boltdb_jobs_push")
 
-	ctx, span := trace.SpanFromContext(ctx).TracerProvider().Tracer(tracerName).Start(ctx, "boltdb_push")
+	ctx, span := d.tracer.Tracer(tracerName).Start(ctx, "boltdb_push")
 	defer span.End()
 
 	err := d.db.Update(func(tx *bolt.Tx) error {
 		item := fromJob(job)
-		d.prop.Inject(ctx, propagation.HeaderCarrier(item.headers))
+		if span.IsRecording() {
+			if item.headers == nil {
+				item.headers = make(map[string][]string, 2)
+			}
+			d.prop.Inject(ctx, headerCarrier(item.headers))
+		}
 		buf := d.get()
 		enc := gob.NewEncoder(buf)
 		err := enc.Encode(item)

@@ -9,7 +9,6 @@ import (
 
 	bolt "go.etcd.io/bbolt"
 	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/propagation"
 )
 
 func (d *Driver) listener() {
@@ -54,7 +53,7 @@ func (d *Driver) listener() {
 			item.Options.Pipeline = (*d.pipeline.Load()).Name()
 			item.Options.Queue = PushBucket
 
-			ctx := d.prop.Extract(context.Background(), propagation.HeaderCarrier(item.headers))
+			ctx := d.prop.Extract(context.Background(), headerCarrier(item.headers))
 			ctx, span := d.tracer.Tracer(tracerName).Start(ctx, "boltdb_listener")
 
 			if item.Options.Priority == 0 {
@@ -100,11 +99,13 @@ func (d *Driver) listener() {
 				continue
 			}
 
-			if item.headers == nil {
-				item.headers = make(map[string][]string, 2)
-			}
+			if span.IsRecording() {
+				if item.headers == nil {
+					item.headers = make(map[string][]string, 2)
+				}
 
-			d.prop.Inject(ctx, propagation.HeaderCarrier(item.headers))
+				d.prop.Inject(ctx, headerCarrier(item.headers))
+			}
 			item.attachDB(d.db, &d.active, &d.delayed)
 			d.pq.Insert(item)
 			span.End()
