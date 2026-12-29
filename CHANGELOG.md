@@ -1,11 +1,10 @@
 # Changelog
 
-## [6.0.3](https://github.com/roadrunner-server/boltdb/compare/v6.0.2...v6.0.3) (2026-12-29)
+## 6.0.3 (2026-12-29)
 
+### 🎯 Core
 
-### Miscellaneous Chores
-
-* **deps:** update endure to v2.7.3 ([f58359b](https://github.com/roadrunner-server/boltdb/commit/f58359bf4d470ce7d86eaa699911e88412f338d4))
+- 📦 **Dependencies**: Update `github.com/roadrunner-server/endure/v2` to `v2.7.3`, `google.golang.org/genproto`, and align Go toolchain settings.
 
 ## 6.0.2 (2026-12-11)
 
